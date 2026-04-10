@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import type { FangerState, GameRuntimeState } from '../../game/simulation/state';
 import { setFangerTarget, updateFangerState } from '../../game/simulation/systems/fangerSystem';
-import { drawBasket, drawEgg, drawShadow, drawSparkBurst, drawVillager } from '../render/primitives';
 
 type Hooks = {
   onFrame: (state: GameRuntimeState) => void;
@@ -11,7 +10,16 @@ type Hooks = {
 export class FangerScene extends Phaser.Scene {
   private readonly state: FangerState;
   private readonly hooks: Hooks;
-  private world?: Phaser.GameObjects.Graphics;
+  private effects?: Phaser.GameObjects.Graphics;
+  private sky?: Phaser.GameObjects.TileSprite;
+  private trees?: Phaser.GameObjects.TileSprite;
+  private road?: Phaser.GameObjects.TileSprite;
+  private crowd: Phaser.GameObjects.Image[] = [];
+  private announcer?: Phaser.GameObjects.Image;
+  private topBasket?: Phaser.GameObjects.Image;
+  private catcher?: Phaser.GameObjects.Image;
+  private basket?: Phaser.GameObjects.Image;
+  private eggSprites = new Map<number, Phaser.GameObjects.Image>();
   private finished = false;
 
   constructor(state: FangerState, hooks: Hooks) {
@@ -21,7 +29,25 @@ export class FangerScene extends Phaser.Scene {
   }
 
   create() {
-    this.world = this.add.graphics();
+    const width = this.scale.width;
+    const height = this.scale.height;
+
+    this.sky = this.add.tileSprite(0, 0, width, height * 0.32, 'skyUrl').setOrigin(0);
+    this.trees = this.add.tileSprite(0, height * 0.18, width, height * 0.22, 'treesUrl').setOrigin(0);
+    this.road = this.add.tileSprite(0, height * 0.2, width, height * 0.8, 'terrainStoneMiddleUrl').setOrigin(0);
+    this.effects = this.add.graphics();
+
+    this.announcer = this.add.image(width * 0.5, height * 0.14, 'charYellowFrontUrl').setOrigin(0.5, 1);
+    this.topBasket = this.add.image(width * 0.5, height * 0.18, 'basketSprite').setOrigin(0.5, 0.5);
+    this.catcher = this.add.image(width * 0.5, height * 0.82, 'charGreenWalkAUrl').setOrigin(0.5, 1);
+    this.basket = this.add.image(width * 0.5, height * 0.84, 'basketSprite').setOrigin(0.5, 0.5);
+
+    for (let i = 0; i < 10; i += 1) {
+      const shirtKey = i % 2 === 0 ? 'charPurpleFrontUrl' : 'charYellowFrontUrl';
+      const sprite = this.add.image(0, 0, shirtKey).setOrigin(0.5, 1);
+      this.crowd.push(sprite);
+    }
+
     this.finished = false;
     this.scale.on('resize', this.handleResize, this);
     this.handleResize();
@@ -54,12 +80,31 @@ export class FangerScene extends Phaser.Scene {
   }
 
   private handleResize() {
-    this.cameras.main.setViewport(0, 0, this.scale.width, this.scale.height);
+    const width = this.scale.width;
+    const height = this.scale.height;
+    this.cameras.main.setViewport(0, 0, width, height);
+
+    this.sky?.setSize(width, height * 0.34);
+    this.trees?.setPosition(0, height * 0.2).setSize(width, height * 0.24);
+    this.road?.setPosition(width * 0.13, 0).setSize(width * 0.74, height);
+
+    this.announcer?.setPosition(width * 0.5, height * 0.15).setScale((width / 900) * 0.22);
+    this.topBasket?.setPosition(width * 0.5, height * 0.19).setScale((width / 900) * 0.78, (width / 900) * 0.52);
+
+    this.crowd.forEach((sprite, index) => {
+      const side = index < 5 ? 0.06 : 0.94;
+      const row = index % 5;
+      sprite.setPosition(width * side, height * (0.34 + row * 0.11));
+      sprite.setScale((width / 900) * 0.12);
+      sprite.setFlipX(index >= 5);
+      sprite.setAlpha(0.78);
+    });
   }
 
   private renderWorld() {
-    if (!this.world) return;
-    const g = this.world;
+    if (!this.effects || !this.road || !this.catcher || !this.basket) return;
+
+    const g = this.effects;
     const width = this.scale.width;
     const height = this.scale.height;
     const roadLeft = width * 0.13;
@@ -68,73 +113,68 @@ export class FangerScene extends Phaser.Scene {
     const basketX = roadLeft + roadWidth * this.state.basketX;
     const basketWidth = roadWidth * this.state.basketWidth;
 
-    g.clear();
+    this.road.tilePositionY = this.time.now * 0.12;
 
-    g.fillGradientStyle(0x87ceeb, 0x87ceeb, 0xadd8f0, 0xadd8f0, 1);
-    g.fillRect(0, 0, width, height * 0.23);
-    g.fillStyle(0x4caf50, 1);
-    g.fillRect(0, height * 0.23, width, height * 0.77);
-    g.fillStyle(0xaa9388, 1);
-    g.fillRect(roadLeft, 0, roadWidth, height);
+    this.catcher.setTexture(Math.sin(this.time.now * 0.02) > 0 ? 'charGreenWalkAUrl' : 'charGreenWalkBUrl');
+    this.catcher.setPosition(basketX, catchY - 8);
+    this.catcher.setScale((width / 900) * 0.24);
 
-    g.fillStyle(0xffffff, 0.15);
-    for (let y = 20; y < height; y += 58) {
-      g.fillRect(width / 2 - 4, y, 8, 24);
-    }
-
-    for (let i = 0; i < 6; i += 1) {
-      const y = height * 0.28 + i * height * 0.11;
-      this.drawCrowdMember(g, width * 0.05, y, 0x3777d1);
-      this.drawCrowdMember(g, width * 0.95, y, 0xc7597a);
-    }
-
-    drawVillager(g, width / 2, height * 0.09, {
-      shirt: 0xd97706,
-      accent: 0x7c2d12,
-      scale: 0.8,
-      armLift: -0.06,
-      sash: 0xfff7bf,
-    });
-    drawBasket(g, width / 2, height * 0.12, width * 0.13, 22);
+    this.basket.setPosition(basketX, catchY + 8);
+    this.basket.setScale((basketWidth / 96) * 1.06, (width / 900) * 0.58);
 
     const flashAlpha = Math.max(0, this.state.catchFlash * 2.4);
+
+    g.clear();
+    g.fillStyle(0x6fbf5a, 1);
+    g.fillRect(0, height * 0.2, roadLeft, height * 0.8);
+    g.fillRect(roadLeft + roadWidth, height * 0.2, width - roadLeft - roadWidth, height * 0.8);
+    g.fillStyle(0xf3dfa1, 0.8);
+    g.fillCircle(width * 0.8, height * 0.12, 26);
+    g.fillStyle(0xffffff, 0.17);
+    for (let y = 30; y < height; y += 64) {
+      g.fillRect(width / 2 - 4, y, 8, 28);
+    }
+    g.fillStyle(0x000000, 0.18);
+    g.fillEllipse(basketX, catchY + 20, basketWidth * 0.9, 14);
+
     if (flashAlpha > 0) {
       g.fillStyle(0xb9f271, flashAlpha);
-      g.fillCircle(basketX, catchY, basketWidth);
+      g.fillCircle(basketX, catchY - 8, basketWidth * 0.7);
     }
 
+    const activeEggs = new Set<number>();
     for (const egg of this.state.eggs) {
       if (egg.resolved) continue;
+      activeEggs.add(egg.id);
+      let sprite = this.eggSprites.get(egg.id);
+      if (!sprite) {
+        sprite = this.add.image(0, 0, 'eggSprite').setOrigin(0.5, 0.5);
+        sprite.setDepth(12);
+        this.eggSprites.set(egg.id, sprite);
+      }
+
       const x = roadLeft + roadWidth * egg.xNorm;
       const y = height * egg.yNorm;
       const shadowScale = Phaser.Math.Clamp(y / catchY, 0.2, 1);
-      drawShadow(g, x, catchY + 18, 18 + shadowScale * 18, 7 + shadowScale * 6, 0.16);
-      drawEgg(g, x, y, 12, egg.rotation, 0.6);
+
+      sprite.setPosition(x, y);
+      sprite.setRotation(egg.rotation);
+      sprite.setScale(0.38 + shadowScale * 0.2);
+
+      g.fillStyle(0x000000, 0.16);
+      g.fillEllipse(x, catchY + 18, 20 + shadowScale * 18, 8 + shadowScale * 7);
     }
 
-    drawVillager(g, basketX, catchY - 38, {
-      shirt: 0x16a34a,
-      accent: 0x166534,
-      scale: 0.95,
-      legStride: Math.sin(this.time.now * 0.01) * 0.16,
-      armLift: 0.15,
-      sash: 0xb9f271,
-    });
-    drawBasket(g, basketX, catchY + 10, basketWidth, 28);
-
-    g.lineStyle(1, 0xffffff, 0.12);
-    g.lineBetween(0, catchY, width, catchY);
+    for (const [id, sprite] of this.eggSprites) {
+      if (!activeEggs.has(id)) {
+        sprite.destroy();
+        this.eggSprites.delete(id);
+      }
+    }
 
     for (const particle of this.state.particles) {
       g.fillStyle(particle.color, particle.life * 1.8);
       g.fillCircle(roadLeft + roadWidth * particle.xNorm, height * particle.yNorm, 4);
     }
-    if (flashAlpha > 0.08) {
-      drawSparkBurst(g, basketX, catchY - 18, 22 + basketWidth * 0.12, 0xfff7bf, flashAlpha);
-    }
-  }
-
-  private drawCrowdMember(g: Phaser.GameObjects.Graphics, x: number, y: number, shirt: number) {
-    drawVillager(g, x, y, { shirt, accent: 0x4b3a32, scale: 0.34, alpha: 0.8, legStride: 0.06 });
   }
 }

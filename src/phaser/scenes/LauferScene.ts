@@ -1,21 +1,38 @@
 import Phaser from 'phaser';
-import type { GameRuntimeState, LauferState } from '../../game/simulation/state';
+import type { GameRuntimeState, LauferState, RunnerObstacle } from '../../game/simulation/state';
 import {
   triggerLauferDuck,
   triggerLauferJump,
   updateLauferState,
 } from '../../game/simulation/systems/lauferSystem';
-import { drawShadow, drawSparkBurst, drawVillager } from '../render/primitives';
 
 type Hooks = {
   onFrame: (state: GameRuntimeState) => void;
   onFinish: (state: GameRuntimeState) => void;
 };
 
+type CrowdSprite = {
+  sprite: Phaser.GameObjects.Image;
+  x: number;
+  y: number;
+  nearTrack: boolean;
+};
+
 export class LauferScene extends Phaser.Scene {
   private readonly state: LauferState;
   private readonly hooks: Hooks;
-  private world?: Phaser.GameObjects.Graphics;
+  private effects?: Phaser.GameObjects.Graphics;
+  private sky?: Phaser.GameObjects.TileSprite;
+  private hills?: Phaser.GameObjects.TileSprite;
+  private trees?: Phaser.GameObjects.TileSprite;
+  private clouds?: Phaser.GameObjects.TileSprite;
+  private road?: Phaser.GameObjects.TileSprite;
+  private grass?: Phaser.GameObjects.TileSprite;
+  private player?: Phaser.GameObjects.Image;
+  private finishFlag?: Phaser.GameObjects.Image;
+  private crowd: CrowdSprite[] = [];
+  private props: Phaser.GameObjects.Image[] = [];
+  private obstacleSprites = new Map<number, Phaser.GameObjects.Image>();
   private touchStartY = 0;
   private touchStartTime = 0;
   private finished = false;
@@ -27,7 +44,23 @@ export class LauferScene extends Phaser.Scene {
   }
 
   create() {
-    this.world = this.add.graphics();
+    const width = this.scale.width;
+    const height = this.scale.height;
+
+    this.sky = this.add.tileSprite(0, 0, width, height, 'skyUrl').setOrigin(0);
+    this.hills = this.add.tileSprite(0, height * 0.08, width, height * 0.42, 'hillsUrl').setOrigin(0);
+    this.trees = this.add.tileSprite(0, height * 0.16, width, height * 0.38, 'treesUrl').setOrigin(0);
+    this.clouds = this.add.tileSprite(0, 18, width, height * 0.24, 'cloudsUrl').setOrigin(0).setAlpha(0.9);
+    this.grass = this.add.tileSprite(0, height * 0.62, width, height * 0.38, 'terrainGrassMiddleUrl').setOrigin(0);
+    this.road = this.add.tileSprite(0, height * 0.65, width, height * 0.1, 'terrainStoneMiddleUrl').setOrigin(0);
+    this.effects = this.add.graphics();
+
+    this.player = this.add.image(width * 0.22, height * 0.56, 'charBlueIdleUrl').setOrigin(0.5, 1);
+    this.finishFlag = this.add.image(width * 0.9, height * 0.58, 'flagGreenUrl').setOrigin(0.5, 1);
+
+    this.createCrowd();
+    this.createProps();
+
     this.finished = false;
     this.scale.on('resize', this.handleResize, this);
     this.handleResize();
@@ -73,121 +106,139 @@ export class LauferScene extends Phaser.Scene {
     }
   }
 
+  private createCrowd() {
+    const shirtKeys = ['charYellowFrontUrl', 'charPurpleFrontUrl'] as const;
+    for (let i = 0; i < 8; i += 1) {
+      const nearTrack = i < 4;
+      const sprite = this.add.image(0, 0, shirtKeys[i % shirtKeys.length]).setOrigin(0.5, 1);
+      sprite.setAlpha(nearTrack ? 0.9 : 0.62);
+      this.crowd.push({
+        sprite,
+        x: 0.08 + (i % 4) * 0.12 + (nearTrack ? 0.02 : 0.42),
+        y: nearTrack ? 0.63 + (i % 2) * 0.01 : 0.76 + (i % 2) * 0.02,
+        nearTrack,
+      });
+    }
+  }
+
+  private createProps() {
+    const propKeys = ['bushUrl', 'rockUrl', 'hillTileUrl', 'hillTopUrl', 'grassUrl', 'signRightUrl'] as const;
+    for (let i = 0; i < 10; i += 1) {
+      const sprite = this.add.image(0, 0, propKeys[i % propKeys.length]).setOrigin(0.5, 1);
+      this.props.push(sprite);
+    }
+  }
+
   private handleResize() {
-    this.cameras.main.setViewport(0, 0, this.scale.width, this.scale.height);
+    const width = this.scale.width;
+    const height = this.scale.height;
+    this.cameras.main.setViewport(0, 0, width, height);
+
+    this.sky?.setSize(width, height);
+    this.hills?.setPosition(0, height * 0.06).setSize(width, height * 0.44);
+    this.trees?.setPosition(0, height * 0.16).setSize(width, height * 0.42);
+    this.clouds?.setPosition(0, height * 0.04).setSize(width, height * 0.2);
+    this.grass?.setPosition(0, height * 0.61).setSize(width, height * 0.39);
+    this.road?.setPosition(0, height * 0.655).setSize(width, height * 0.105);
+
+    this.crowd.forEach((member) => {
+      member.sprite.setPosition(width * member.x, height * member.y);
+      member.sprite.setScale((member.nearTrack ? 0.15 : 0.12) * (width / 900));
+    });
+
+    this.props.forEach((prop, index) => {
+      const lane = index % 2;
+      const xNorm = 0.1 + (index / this.props.length) * 0.88;
+      const yNorm = lane === 0 ? 0.64 : 0.86;
+      prop.setPosition(width * xNorm, height * yNorm);
+      prop.setScale((lane === 0 ? 0.24 : 0.18) * (width / 900));
+      prop.setAlpha(lane === 0 ? 0.92 : 0.65);
+      prop.setDepth(lane === 0 ? 8 : 2);
+    });
   }
 
   private renderWorld() {
-    if (!this.world) return;
-    const g = this.world;
+    if (!this.effects || !this.player || !this.finishFlag || !this.clouds || !this.hills || !this.trees || !this.road) {
+      return;
+    }
+
+    const g = this.effects;
     const width = this.scale.width;
     const height = this.scale.height;
-    const groundY = height * 0.7;
+    const groundY = height * 0.71;
     const playerX = width * 0.22;
     const playerBaseY = groundY + this.state.playerY * height * 0.32;
-    const stride = Math.sin(this.time.now * 0.014);
     const finishX = width * 0.88 + (1 - this.state.distance / this.state.trackLength) * width * 0.3;
+    const roadScroll = this.state.distance * 0.22;
+
+    this.clouds.tilePositionX = this.state.cloudOffset * width * 0.3;
+    this.hills.tilePositionX = roadScroll * 0.08;
+    this.trees.tilePositionX = roadScroll * 0.18;
+    this.road.tilePositionX = roadScroll;
+
+    const runnerTexture =
+      this.state.hitCooldown > 0 ? 'charBlueHitUrl' :
+      this.state.jumping ? 'charBlueJumpUrl' :
+      this.state.ducking ? 'charBlueDuckUrl' :
+      Math.sin(this.time.now * 0.018) > 0 ? 'charBlueWalkAUrl' : 'charBlueWalkBUrl';
+
+    this.player.setTexture(runnerTexture);
+    this.player.setPosition(playerX, playerBaseY);
+    this.player.setScale((width / 900) * (this.state.ducking ? 0.22 : 0.26));
+    this.player.setAngle(this.state.jumping ? -10 : this.state.ducking ? 4 : 0);
+
+    this.finishFlag.setPosition(Math.min(width - 28, finishX), groundY - 6);
+    this.finishFlag.setScale((width / 900) * 0.42);
+
+    this.syncObstacleSprites(this.state.obstacles, width, groundY);
 
     g.clear();
+    g.fillStyle(0xf7d774, 0.9);
+    g.fillCircle(width * 0.84, height * 0.14, 28);
 
-    g.fillGradientStyle(0x87ceeb, 0x87ceeb, 0xb8e4f9, 0xb8e4f9, 1);
-    g.fillRect(0, 0, width, groundY);
-    g.fillStyle(0xffe082, 0.95);
-    g.fillCircle(width * 0.82, 90, 34);
+    g.fillStyle(0x000000, 0.16);
+    g.fillEllipse(playerX, groundY + 14, 34, 10);
 
-    g.fillStyle(0x9ccc65, 1);
-    g.fillEllipse(width * 0.18, groundY + 18, width * 0.42, 180);
-    g.fillEllipse(width * 0.52, groundY + 14, width * 0.38, 140);
-    g.fillEllipse(width * 0.84, groundY + 20, width * 0.34, 110);
-
-    g.fillStyle(0xffffff, 0.72);
-    for (let i = 0; i < 4; i += 1) {
-      const cloudX = (((this.state.cloudOffset * width) + i * 240) % (width + 220)) - 110;
-      const cloudY = 64 + i * 34;
-      this.drawCloud(g, cloudX, cloudY, 28 + i * 8);
+    g.fillStyle(0xffffff, 0.22);
+    const dashOffset = (this.state.distance * 2.5) % 54;
+    for (let x = -54; x < width + 54; x += 54) {
+      g.fillRect(x - dashOffset, groundY + 2, 30, 3);
     }
-
-    g.fillGradientStyle(0x4caf50, 0x4caf50, 0x2e7d32, 0x2e7d32, 1);
-    g.fillRect(0, groundY, width, height - groundY);
-    g.fillStyle(0x8d6e63, 1);
-    g.fillRect(0, groundY - 6, width, 14);
-
-    g.fillStyle(0xffffff, 0.24);
-    const dashOffset = (this.state.distance * 3) % 46;
-    for (let x = -46; x < width + 46; x += 46) {
-      g.fillRect(x - dashOffset, groundY - 1, 24, 2);
-    }
-
-    for (let i = 0; i < 7; i += 1) {
-      const x = 18 + i * ((width - 36) / 6);
-      drawVillager(g, x, groundY - 24 - (i % 2) * 6, {
-        shirt: i % 2 ? 0xd77a32 : 0x6c8f3c,
-        accent: 0x4b3a32,
-        scale: 0.36,
-        alpha: 0.9,
-        legStride: 0.08,
-      });
-      drawVillager(g, x, groundY + 34 + (i % 2) * 6, {
-        shirt: i % 2 ? 0x8c5ad6 : 0xd65a7a,
-        accent: 0x4b3a32,
-        scale: 0.32,
-        alpha: 0.55,
-        legStride: 0.04,
-      });
-    }
-
-    for (const obstacle of this.state.obstacles) {
-      const x = obstacle.xNorm * width;
-      if (obstacle.type === 'low') {
-        g.fillStyle(0xd4a017, 1);
-        g.fillRect(x, groundY - 30, obstacle.widthNorm * width, 30);
-        g.fillStyle(0xc0962a, 1);
-        g.fillRect(x + 3, groundY - 27, obstacle.widthNorm * width - 6, 24);
-      } else {
-        g.fillStyle(0x5d4037, 1);
-        g.fillRect(x, groundY - 65, obstacle.widthNorm * width, 12);
-        g.fillStyle(0xe74c3c, 1);
-        for (let i = 0; i < 3; i += 1) {
-          g.fillRect(x + 6 + i * 16, groundY - 53, 4, 15);
-        }
-      }
-    }
-
-    const lean = this.state.jumping ? -0.18 : this.state.ducking ? 0.12 : 0;
-    const crouch = this.state.ducking ? 1 : 0;
-    drawShadow(g, playerX + 14, groundY + 10, 24, 7, 0.14);
-    drawVillager(g, playerX + 14, playerBaseY - 34, {
-      shirt: 0x2f80ed,
-      accent: 0x114f9b,
-      scale: 1,
-      alpha: 1,
-      lean,
-      crouch,
-      legStride: this.state.jumping ? 0.2 : stride,
-      armLift: this.state.jumping ? 0.35 : 0.08,
-      sash: this.state.boostTimer > 0 ? 0xfff7bf : undefined,
-    });
-
-    g.fillStyle(0xffffff, 1);
-    g.fillRect(Math.min(width - 26, finishX), groundY - 54, 3, 34);
-    g.fillStyle(0xfff7bf, 1);
-    g.fillRect(Math.min(width - 23, finishX), groundY - 52, 18, 12);
-    g.fillStyle(0xe74c3c, 1);
-    g.fillRect(Math.min(width - 23, finishX) + 9, groundY - 46, 9, 6);
 
     for (const particle of this.state.particles) {
-      g.fillStyle(particle.color, particle.life * 1.8);
+      g.fillStyle(particle.color, particle.life * 1.7);
       g.fillCircle(particle.xNorm * width, particle.yNorm * height, 4);
     }
+
     if (this.state.boostTimer > 0) {
-      drawSparkBurst(g, playerX + 14, playerBaseY - 42, 18, 0xfff7bf, 0.5);
+      g.fillStyle(0xfff4ae, 0.32);
+      g.fillCircle(playerX, playerBaseY - 42, 22);
     }
   }
 
-  private drawCloud(g: Phaser.GameObjects.Graphics, x: number, y: number, radius: number) {
-    g.fillCircle(x, y, radius);
-    g.fillCircle(x + radius * 0.8, y - radius * 0.3, radius * 0.7);
-    g.fillCircle(x + radius * 1.4, y, radius * 0.8);
-  }
+  private syncObstacleSprites(obstacles: RunnerObstacle[], width: number, groundY: number) {
+    const active = new Set<number>();
+    obstacles.forEach((obstacle) => {
+      active.add(obstacle.id);
+      let sprite = this.obstacleSprites.get(obstacle.id);
+      if (!sprite) {
+        const key = obstacle.type === 'low' ? 'fenceUrl' : 'spikesUrl';
+        sprite = this.add.image(0, 0, key).setOrigin(0.5, 1);
+        sprite.setDepth(10);
+        this.obstacleSprites.set(obstacle.id, sprite);
+      }
 
+      const x = obstacle.xNorm * width + obstacle.widthNorm * width * 0.5;
+      sprite.setTexture(obstacle.type === 'low' ? 'fenceUrl' : 'spikesUrl');
+      sprite.setPosition(x, obstacle.type === 'low' ? groundY + 4 : groundY + 8);
+      sprite.setScale((obstacle.widthNorm * width) / 64, obstacle.type === 'low' ? 0.52 : 0.42);
+    });
+
+    for (const [id, sprite] of this.obstacleSprites) {
+      if (!active.has(id)) {
+        sprite.destroy();
+        this.obstacleSprites.delete(id);
+      }
+    }
+  }
 }

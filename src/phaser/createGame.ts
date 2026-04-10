@@ -21,6 +21,8 @@ export function createGame(
     type: Phaser.AUTO,
     parent,
     backgroundColor: '#0b1317',
+    pixelArt: true,
+    roundPixels: true,
     scale: {
       mode: Phaser.Scale.RESIZE,
       autoCenter: Phaser.Scale.CENTER_BOTH,
