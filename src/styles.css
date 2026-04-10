@@ -183,6 +183,32 @@ html, body, #app {
   width: min(100%, 720px);
 }
 
+.card-start {
+  width: min(100%, 420px);
+}
+
+.card-info {
+  width: min(100%, 520px);
+  text-align: left;
+}
+
+.logo-wrap {
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.egg-badge {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 2.6rem;
+  background: linear-gradient(180deg, #fffdf7, #f0d36b);
+  box-shadow: 0 14px 28px rgba(48, 34, 21, 0.14);
+}
+
 .eyebrow {
   display: inline-block;
   margin-bottom: 12px;
@@ -203,11 +229,26 @@ html, body, #app {
   color: var(--green);
 }
 
+.title-small {
+  font-size: clamp(1.7rem, 6vw, 2.3rem);
+}
+
 .subtitle {
   margin: 10px 0 0;
   color: var(--brown);
   line-height: 1.45;
   font-size: 1rem;
+}
+
+.subtitle-wide {
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+
+.tagline {
+  margin: 14px 0 24px;
+  color: var(--brown);
+  font-size: 0.98rem;
 }
 
 .chips {
@@ -250,6 +291,30 @@ html, body, #app {
 .stack {
   display: grid;
   gap: 10px;
+}
+
+.info-text {
+  margin-top: 14px;
+  color: var(--brown);
+  line-height: 1.55;
+}
+
+.info-text p + p {
+  margin-top: 10px;
+}
+
+.info-list {
+  margin: 12px 0 14px 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.info-note {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(240, 211, 107, 0.34);
+  color: #5b4527;
 }
 
 .mode-grid {

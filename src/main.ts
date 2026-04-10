@@ -20,6 +20,8 @@ import {
 } from './game/simulation/systems/lauferSystem';
 import { createGame } from './phaser/createGame';
 
+type OverlayScreen = 'start' | 'info' | 'roles' | 'none';
+
 const app = document.querySelector<HTMLDivElement>('#app');
 
 if (!app) {
@@ -37,32 +39,71 @@ let activeMode: GameMode | null = null;
 app.innerHTML = `
   <div class="shell">
     <div id="game" class="game-layer"></div>
-    <section id="menu" class="screen">
-      <div class="card card-wide">
-        <span class="eyebrow">Kiebingen</span>
-        <h1 class="title">Eierlesen</h1>
-        <p class="subtitle">A village game of speed, eggs, and timing. Beat the course as the Laufer, feed the basket as the Eierleser, or hold the line as the Fanger.</p>
-        <div class="mode-grid">
-          <button id="play-laufer" class="mode-card">
-            <strong>Laufer</strong>
-            <span>Sprint the course, dodge the obstacles, and reach the line before the egg team finishes.</span>
-          </button>
-          <button id="play-eierleser" class="mode-card">
-            <strong>Eierleser</strong>
-            <span>Throw egg after egg into the moving basket. Find the arc, settle the power, and build a streak.</span>
-          </button>
-          <button id="play-fanger" class="mode-card">
-            <strong>Fanger</strong>
-            <span>Move under each falling egg, catch it cleanly, and stop the break count from piling up.</span>
-          </button>
+
+    <section id="start-screen" class="screen">
+      <div class="card card-start">
+        <div class="logo-wrap">
+          <div class="egg-badge">🥚</div>
+          <h1 class="title">Eierlesen</h1>
+          <p class="subtitle subtitle-wide">Kiebingen</p>
         </div>
-        <div class="chips">
-          <span>96 eggs</span>
-          <span>3 roles</span>
-          <span>One village duel</span>
+        <p class="tagline">A folk game of speed, eggs and village glory.</p>
+        <div class="stack">
+          <button id="start-play" class="button">Spielen / Play</button>
+          <button id="start-info" class="ghost">Was ist Eierlesen?</button>
+        </div>
+        <p class="small">Inspired by the real Easter Monday tradition.</p>
+      </div>
+    </section>
+
+    <section id="info-screen" class="screen hidden">
+      <div class="card card-info">
+        <span class="eyebrow">Kiebingen</span>
+        <h2 class="title title-small">Eierlesen in Kiebingen</h2>
+        <div class="info-text">
+          <p><strong>Eierlesen</strong> is a traditional Easter Monday competition in <strong>Kiebingen</strong>, near Rottenburg am Neckar.</p>
+          <p>In the real event, <strong>96 eggs</strong> are laid out along the village street while two sides race against each other.</p>
+          <ul class="info-list">
+            <li><strong>Der Laufer</strong> runs the long village course.</li>
+            <li><strong>Der Eierleser</strong> gathers and throws the eggs.</li>
+            <li><strong>Der Fanger</strong> catches each throw in a basket.</li>
+          </ul>
+          <p>The egg team must finish before the runner completes the route. It is a contest of speed, rhythm and precision.</p>
+          <div class="info-note">
+            <p>This game is a playful adaptation, not a literal simulation. The goal is to keep the ceremony and the competition feeling alive.</p>
+          </div>
+        </div>
+        <div class="stack">
+          <button id="info-continue" class="button">Weiter / Continue</button>
+          <button id="info-back" class="ghost">Zuruck / Back</button>
         </div>
       </div>
     </section>
+
+    <section id="roles-screen" class="screen hidden">
+      <div class="card card-wide">
+        <span class="eyebrow">Pick Your Role</span>
+        <h2 class="title title-small">Wahle deine Rolle</h2>
+        <div class="mode-grid">
+          <button id="play-laufer" class="mode-card">
+            <strong>Laufer</strong>
+            <span>Sprint the 6.3 km course, dodge obstacles, and beat the egg team to the line.</span>
+          </button>
+          <button id="play-eierleser" class="mode-card">
+            <strong>Eierleser</strong>
+            <span>Throw 96 eggs into the moving basket before the runner finishes the course.</span>
+          </button>
+          <button id="play-fanger" class="mode-card">
+            <strong>Fanger</strong>
+            <span>Move fast, catch cleanly, and keep the break count under control.</span>
+          </button>
+        </div>
+        <div class="stack">
+          <button id="roles-back" class="ghost">Zuruck / Back</button>
+        </div>
+      </div>
+    </section>
+
     <section id="hud" class="hud hidden">
       <div class="hud-row">
         <div class="hud-title" id="hud-title">Village Role</div>
@@ -84,10 +125,11 @@ app.innerHTML = `
       </div>
       <div class="callout" id="callout">Choose a role.</div>
     </section>
+
     <section id="end" class="end-screen hidden">
       <div class="card">
         <span class="eyebrow">Run Complete</span>
-        <h2 id="end-title" class="title" style="font-size:2.2rem">Victory</h2>
+        <h2 id="end-title" class="title title-small">Victory</h2>
         <p id="end-subtitle" class="subtitle"></p>
         <div class="chips">
           <span id="end-medal">Medal Bronze</span>
@@ -96,22 +138,32 @@ app.innerHTML = `
           <span id="end-summary">0 clean plays</span>
         </div>
         <div class="stack">
-          <button id="again-button" class="button">Play Again</button>
-          <button id="menu-button" class="ghost">Back to Menu</button>
+          <button id="again-button" class="button">Nochmal / Again</button>
+          <button id="change-role-button" class="ghost">Andere Rolle / Change Role</button>
+          <button id="menu-button" class="ghost">Menu</button>
         </div>
       </div>
     </section>
   </div>
 `;
 
-const menu = must<HTMLDivElement>('#menu');
+const startScreen = must<HTMLDivElement>('#start-screen');
+const infoScreen = must<HTMLDivElement>('#info-screen');
+const rolesScreen = must<HTMLDivElement>('#roles-screen');
 const hud = must<HTMLDivElement>('#hud');
 const end = must<HTMLDivElement>('#end');
+
+const startPlayButton = must<HTMLButtonElement>('#start-play');
+const startInfoButton = must<HTMLButtonElement>('#start-info');
+const infoContinueButton = must<HTMLButtonElement>('#info-continue');
+const infoBackButton = must<HTMLButtonElement>('#info-back');
+const rolesBackButton = must<HTMLButtonElement>('#roles-back');
 const playLauferButton = must<HTMLButtonElement>('#play-laufer');
 const playEierleserButton = must<HTMLButtonElement>('#play-eierleser');
 const playFangerButton = must<HTMLButtonElement>('#play-fanger');
 const pauseButton = must<HTMLButtonElement>('#pause-button');
 const againButton = must<HTMLButtonElement>('#again-button');
+const changeRoleButton = must<HTMLButtonElement>('#change-role-button');
 const menuButton = must<HTMLButtonElement>('#menu-button');
 
 const ui = {
@@ -136,17 +188,46 @@ const game = createGame('game', states, {
   onFinish: showEnd,
 });
 
+startPlayButton.addEventListener('click', () => showOverlay('roles'));
+startInfoButton.addEventListener('click', () => showOverlay('info'));
+infoContinueButton.addEventListener('click', () => showOverlay('roles'));
+infoBackButton.addEventListener('click', () => showOverlay('start'));
+rolesBackButton.addEventListener('click', () => showOverlay('start'));
 playLauferButton.addEventListener('click', () => startGame('laufer'));
 playEierleserButton.addEventListener('click', () => startGame('eierleser'));
 playFangerButton.addEventListener('click', () => startGame('fanger'));
 againButton.addEventListener('click', () => {
   if (activeMode) startGame(activeMode);
 });
-menuButton.addEventListener('click', backToMenu);
+changeRoleButton.addEventListener('click', () => showRoles());
+menuButton.addEventListener('click', () => showOverlay('start'));
 pauseButton.addEventListener('click', togglePause);
+
+showOverlay('start');
+
+function showOverlay(screen: OverlayScreen) {
+  startScreen.classList.toggle('hidden', screen !== 'start');
+  infoScreen.classList.toggle('hidden', screen !== 'info');
+  rolesScreen.classList.toggle('hidden', screen !== 'roles');
+  hud.classList.add('hidden');
+  end.classList.add('hidden');
+  if (screen !== 'none') {
+    stopScenesToMenu();
+  }
+}
+
+function showRoles() {
+  showOverlay('roles');
+}
 
 function startGame(mode: GameMode) {
   activeMode = mode;
+  startScreen.classList.add('hidden');
+  infoScreen.classList.add('hidden');
+  rolesScreen.classList.add('hidden');
+  end.classList.add('hidden');
+  hud.classList.remove('hidden');
+
   if (mode === 'fanger') {
     resetFangerState(states.fanger);
     game.scene.stop('laufer');
@@ -163,20 +244,15 @@ function startGame(mode: GameMode) {
     game.scene.stop('laufer');
     game.scene.start('eierleser');
   }
-  menu.classList.add('hidden');
-  end.classList.add('hidden');
-  hud.classList.remove('hidden');
+
   pauseButton.textContent = 'Pause';
   updateHud(getActiveState());
 }
 
-function backToMenu() {
+function stopScenesToMenu() {
   if (activeMode === 'fanger') states.fanger.status = 'menu';
   if (activeMode === 'laufer') states.laufer.status = 'menu';
   if (activeMode === 'eierleser') states.eierleser.status = 'menu';
-  hud.classList.add('hidden');
-  end.classList.add('hidden');
-  menu.classList.remove('hidden');
   game.scene.stop('fanger');
   game.scene.stop('laufer');
   game.scene.stop('eierleser');
@@ -215,12 +291,13 @@ function togglePause() {
   }
 }
 
-function updateHud(current: GameRuntimeState) {
+function updateHud(current: GameRuntimeState | null) {
+  if (!current) return;
   ui.time.textContent = `${current.timeRemaining.toFixed(1)}s`;
   ui.callout.textContent = current.callout;
 
   if (current.mode === 'fanger') {
-    ui.title.textContent = 'Fanger Remaster';
+    ui.title.textContent = 'Fanger';
     ui.primary.textContent = `Eggs ${current.eggsCompleted}/${current.totalEggs}`;
     ui.secondary.textContent = `Combo ${current.combo}`;
     ui.tertiary.textContent = `Broken ${current.eggsBroken}/${current.maxBroken}`;
@@ -230,7 +307,7 @@ function updateHud(current: GameRuntimeState) {
   }
 
   if (current.mode === 'laufer') {
-    ui.title.textContent = 'Laufer Remaster';
+    ui.title.textContent = 'Laufer';
     ui.primary.textContent = `Distance ${Math.max(0, current.trackLength - current.distance).toFixed(0)}m`;
     ui.secondary.textContent = `Combo ${current.dodgeCombo}`;
     ui.tertiary.textContent = `Speed ${(current.momentum * 100).toFixed(0)}%`;
@@ -239,7 +316,7 @@ function updateHud(current: GameRuntimeState) {
     return;
   }
 
-  ui.title.textContent = 'Eierleser Remaster';
+  ui.title.textContent = 'Eierleser';
   ui.primary.textContent = `Caught ${current.eggsCompleted}/${current.totalEggs}`;
   ui.secondary.textContent = `Streak ${current.streak}`;
   ui.tertiary.textContent = `Score ${current.score}`;
@@ -257,7 +334,7 @@ function showEnd(current: GameRuntimeState) {
     ui.endSubtitle.textContent =
       current.status === 'won'
         ? 'The basket held. The lane reads paid off.'
-        : 'The remaster has teeth now. Move earlier and respect the pattern.';
+        : 'The catch line broke down before the run was done.';
     ui.endMedal.textContent = `${medal.icon} ${medal.label}`;
     ui.endMedal.dataset.medal = medal.tier;
     ui.endScore.textContent = `Score ${current.score}`;
@@ -271,8 +348,8 @@ function showEnd(current: GameRuntimeState) {
     ui.endTitle.textContent = current.status === 'won' ? 'Runner Through' : 'Egg Team Wins';
     ui.endSubtitle.textContent =
       current.status === 'won'
-        ? 'You kept momentum, chained dodges, and broke the field.'
-        : 'The route was there. Timing and pace still need work.';
+        ? 'You held pace across the full 6.3 km route.'
+        : 'The egg team finished first. The village course still has you.';
     ui.endMedal.textContent = `${medal.icon} ${medal.label}`;
     ui.endMedal.dataset.medal = medal.tier;
     ui.endScore.textContent = `Score ${current.score}`;
@@ -285,8 +362,8 @@ function showEnd(current: GameRuntimeState) {
   ui.endTitle.textContent = current.status === 'won' ? 'Cart Loaded' : 'Too Many Broken Throws';
   ui.endSubtitle.textContent =
     current.status === 'won'
-      ? 'You found the rhythm and fed the catcher clean arcs.'
-      : 'The lane was there. Tighten the lead and settle the power band.';
+      ? 'The egg line held together all the way to the basket.'
+      : 'The throws broke down before the basket was full.';
   ui.endMedal.textContent = `${medal.icon} ${medal.label}`;
   ui.endMedal.dataset.medal = medal.tier;
   ui.endScore.textContent = `Score ${current.score}`;

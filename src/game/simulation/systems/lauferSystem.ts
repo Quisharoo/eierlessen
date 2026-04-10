@@ -1,6 +1,6 @@
 import type { LauferState, RunnerObstacle, RunnerParticle } from '../state';
 
-const TRACK_LENGTH = 2000;
+const TRACK_LENGTH = 6300;
 const BASE_SPEED = 3;
 const OBSTACLE_INTERVAL_MS = 1180;
 const PLAYER_X = 0.22;
