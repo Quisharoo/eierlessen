@@ -33,44 +33,20 @@ Catch incoming eggs by moving your basket left and right. Don't let more than 12
 - Every mode races against an opponent countdown
 - Local high scores saved via localStorage
 
-## Local Development
+## Play locally
 
-```bash
-# Any static file server works:
-npx serve .
-# or
-python3 -m http.server 8000
-# or just open index.html in a browser
+Use Node 22.16+ and npm. Vite compiles the TypeScript entry point and serves the Phaser game.
+
+```sh
+npm ci
+npm run dev
 ```
 
-No build step. No dependencies. Plain HTML/CSS/JS.
+Open the URL Vite prints. For a production preview, run `npm run build` then `npm run preview`. [The deployment config](vercel.json) serves `dist/`.
 
-## Deploy to Vercel
+## Check the game rules
 
-### Option 1: GitHub + Vercel Dashboard
-1. Push this repo to GitHub
-2. Go to [vercel.com/new](https://vercel.com/new)
-3. Import the repository
-4. Framework Preset: **Other**
-5. Build Command: leave empty
-6. Output Directory: `.`
-7. Click **Deploy**
-
-### Option 2: Vercel CLI
-```bash
-npm i -g vercel
-vercel
-# Follow prompts — no framework, no build command, output dir is "."
-```
-
-The site deploys as a static site with zero configuration.
-
-## Tech Stack
-
-- HTML5 Canvas
-- Vanilla CSS (mobile-first)
-- Vanilla JavaScript
-- No frameworks, no build tools
+Run `npm test` without a browser. The test starts a throw, pauses the game and releases the pointer. The egg must still be there after resuming. Starting a fresh throw should spend exactly one egg.
 
 ## Credits
 

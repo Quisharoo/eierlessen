@@ -45,7 +45,9 @@ export function resetEierleserState(state: EierleserState) {
 }
 
 export function pauseEierleserState(state: EierleserState) {
-  if (state.status === 'playing') state.status = 'paused';
+  if (state.status !== 'playing') return;
+  state.status = 'paused';
+  state.isDragging = false;
 }
 
 export function resumeEierleserState(state: EierleserState) {
