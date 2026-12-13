@@ -1,53 +1,42 @@
-# Eierlesen - Kiebingen
+# eierlessen
 
-A mobile-first web game inspired by the traditional **Eierlesen** Easter Monday folk competition from **Kiebingen**, a village near Rottenburg am Neckar in Baden-Württemberg, Germany.
+A mobile-first browser game based on Eierlesen, the Easter Monday egg race in Kiebingen, Germany.
 
-## What is Eierlesen?
+## use
 
-Eierlesen is a centuries-old village tradition held every Easter Monday. Two sides race against each other:
-
-- **96 eggs** are laid out in a row along the village street
-- The **Läufer** (Runner) sprints a long course through the village
-- The **Eierleser** (Egg Collector) picks up and throws each egg to the **Fänger** (Catcher)
-- The egg team must collect all 96 eggs before the Läufer finishes the run
-
-The event is tied to local year-groups (*Jahrgänge*) and draws large crowds as part of Kiebingen's Easter celebrations.
-
-> This game is a **playful adaptation** inspired by the real tradition — not a literal simulation.
-
-## Game Roles
-
-### Läufer (Runner)
-Sprint the course! Tap to jump over hay bales, swipe down to duck under banners. Beat the egg team's countdown.
-
-### Eierleser (Egg Collector)
-Throw 96 eggs to the Fänger. Drag and release to aim. Keep breaks under 12. Beat the runner's countdown.
-
-### Fänger (Catcher)
-Catch incoming eggs by moving your basket left and right. Don't let more than 12 break. Beat the runner's countdown.
-
-## Shared Rules
-
-- 96 total eggs
-- Maximum 12 broken eggs (Eierleser & Fänger modes)
-- Every mode races against an opponent countdown
-- Local high scores saved via localStorage
-
-## Play locally
-
-Use Node 22.16+ and npm. Vite compiles the TypeScript entry point and serves the Phaser game.
+Play it at [eierlesen-game.vercel.app](https://eierlesen-game.vercel.app/). To run it locally, use Node 22.16 or later:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. For a production preview, run `npm run build` then `npm run preview`. [The deployment config](vercel.json) serves `dist/`.
+Open the URL Vite prints. For a production build, run `npm run build`, then `npm run preview`. [vercel.json](vercel.json) serves the built `dist/` folder.
 
-## Check the game rules
+In the real event, 96 eggs lie along the village street. One team collects and throws them to a catcher while a runner covers a long course. The game is a playful adaptation, not a simulation. Pick one of three roles:
 
-Run `npm test` without a browser. The test starts a throw, pauses the game and releases the pointer. The egg must still be there after resuming. Starting a fresh throw should spend exactly one egg.
+- **Läufer (runner):** tap or press space to jump, swipe down or press the down arrow to duck. Finish before the egg team.
+- **Eierleser (collector):** drag from the egg and release to throw it into the moving basket.
+- **Fänger (catcher):** move the basket left and right to catch falling eggs.
 
-## Credits
+Each run has 96 eggs and a countdown. The egg roles lose if more than 12 eggs break.
 
-Inspired by the real Eierlesen tradition of Kiebingen, Germany. This is a respectful, playful tribute to a wonderful piece of Swabian folk culture.
+The original single-file version is still served at `/classic.html`.
+
+## how it works
+
+Game rules live in plain TypeScript systems under `src/game/simulation/systems/`, one per role. Each system owns a state object and the functions that change it. The Phaser scenes in `src/phaser/scenes/` draw that state and pass input and frame time to the system. Phaser never decides an outcome, so the rules run in Node without a browser.
+
+Sprites and sounds are Kenney's New Platformer Pack (CC0), checked in under `assets/kenney/` and imported by Vite in `src/phaser/assets.ts`.
+
+## develop
+
+```sh
+npm test
+```
+
+The test runs the rules in Node without a browser. It checks that a throw started before pausing can't spend an egg.
+
+## license
+
+MIT, see [LICENSE](LICENSE). The Kenney assets are CC0, see [their license](assets/kenney/new-platformer-pack/License.txt).
