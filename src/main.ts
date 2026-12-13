@@ -19,6 +19,7 @@ import {
   resumeLauferState,
 } from './game/simulation/systems/lauferSystem';
 import { createGame } from './phaser/createGame';
+import { TOTAL_EGGS } from './game/simulation/rules';
 
 type OverlayScreen = 'start' | 'info' | 'roles' | 'none';
 
@@ -91,7 +92,7 @@ app.innerHTML = `
           </button>
           <button id="play-eierleser" class="mode-card">
             <strong>Eierleser</strong>
-            <span>Throw 96 eggs into the moving basket before the runner finishes the course.</span>
+            <span>Throw ${TOTAL_EGGS} eggs into the moving basket before the runner finishes the course.</span>
           </button>
           <button id="play-fanger" class="mode-card">
             <strong>Fanger</strong>
