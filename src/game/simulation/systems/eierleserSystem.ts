@@ -1,4 +1,5 @@
 import type { EierleserState, FlyingThrowEgg, ThrowParticle } from '../state';
+import { MAX_BROKEN, TOTAL_EGGS } from '../rules.ts';
 
 const TOTAL_TIME = 50;
 const THROW_Y = 0.8;
@@ -8,8 +9,8 @@ export function createEierleserState(): EierleserState {
   return {
     mode: 'eierleser',
     status: 'menu',
-    totalEggs: 96,
-    maxBroken: 12,
+    totalEggs: TOTAL_EGGS,
+    maxBroken: MAX_BROKEN,
     eggsCompleted: 0,
     eggsBroken: 0,
     score: 0,

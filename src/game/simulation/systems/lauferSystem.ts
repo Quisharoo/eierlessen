@@ -1,4 +1,5 @@
 import type { LauferState, RunnerObstacle, RunnerParticle } from '../state';
+import { MAX_BROKEN, TOTAL_EGGS } from '../rules.ts';
 
 const TRACK_LENGTH = 6300;
 const BASE_SPEED = 3;
@@ -10,8 +11,8 @@ export function createLauferState(): LauferState {
   return {
     mode: 'laufer',
     status: 'menu',
-    totalEggs: 96,
-    maxBroken: 12,
+    totalEggs: TOTAL_EGGS,
+    maxBroken: MAX_BROKEN,
     eggsCompleted: 0,
     eggsBroken: 0,
     score: 0,

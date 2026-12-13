@@ -1,4 +1,5 @@
 import type { CatchParticle, FallingEgg, FangerState } from '../state';
+import { MAX_BROKEN, TOTAL_EGGS } from '../rules.ts';
 
 const LANES = [0.14, 0.3, 0.5, 0.7, 0.86];
 const PATTERNS = [
@@ -16,8 +17,8 @@ export function createFangerState(): FangerState {
   return {
     mode: 'fanger',
     status: 'menu',
-    totalEggs: 96,
-    maxBroken: 12,
+    totalEggs: TOTAL_EGGS,
+    maxBroken: MAX_BROKEN,
     eggsCompleted: 0,
     eggsBroken: 0,
     combo: 0,
