@@ -10,12 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "phaser": "^3.90.0",
-    "typescript": "^6.0.2",
-    "vite": "^8.1.6"
+    "phaser": "^4.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
   },
   "devDependencies": {
-    "@types/node": "^25.6.0",
-    "playwright": "^1.59.1"
+    "@types/node": "^26.6.12",
+    "playwright": "^1.66.0"
   }
 }
