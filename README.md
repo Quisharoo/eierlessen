@@ -1,6 +1,6 @@
 # eierlessen
 
-A browser game based on Kiebingen’s Eierlesen egg race.
+A mobile-first browser game based on Eierlesen, the Easter Monday egg race in Kiebingen, Germany.
 
 ## [Play online](https://eierlesen-game.vercel.app/)
 
@@ -22,5 +22,7 @@ Open the URL Vite prints. To preview a production build, run `npm run build` fol
 ## Test
 
 Run `npm test` after installing dependencies. See [AGENTS.md](AGENTS.md) for development guidelines.
+
+## license
 
 [MIT license](LICENSE) · [Kenney assets (CC0)](assets/kenney/new-platformer-pack/License.txt)
